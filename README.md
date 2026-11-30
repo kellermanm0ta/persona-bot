@@ -67,7 +67,7 @@ data/barramento/eventos.jsonl    log JSONL do barramento entre agentes
 
 ## Adicionar uma persona
 
-1. `.opencode/agent/<persona>.md` (copie o molde de `buda.md`/`bukowski.md`/`pessoa.md`/`ramanujan.md`;
+1. `.opencode/agent/<persona>.md` (copie o molde de `bukowski.md`/`pessoa.md`;
    ajuste o `model:` e opcionalmente `bot_name:`).
 2. (Opcional) PDFs ou `.txt` em `contexto/<persona>/` + `contexto/<persona>/titulos.json` (este
    arquivo é **local, não versionado** — o `contexto/` está no `.gitignore`). Para o acervo
@@ -98,7 +98,7 @@ Pipeline: `push main` → **ci** valida → **publish** publica
 `ghcr.io/kellermanm0ta/persona-bot:{latest,sha-xxxx}` → **deploy** puxa e sobe na VPS
 (`inter-server-vps`) por SSH. O pacote é **público**, então a VPS não autentica no
 registry. Serviços publicados: **bukowski**, **pessoa** e **barramento** (o hub da
-ponte); buda/ramanujan continuam só no `docker-compose.yml` de desenvolvimento.
+ponte).
 
 RAG em **híbrido com embeddings via API** (`RETRIEVAL=hybrid_api`): os trechos vêm do
 `embeddings.npy` local e só a **query** é vetorizada pela OpenRouter — sem

@@ -41,32 +41,6 @@ services:
       - default
       - agentes
 
-  buda:
-    <<: *persona
-    container_name: persona-buda
-    env_file:
-      - ./.secrets/openrouter.env
-      - ./.secrets/buda/telegram.env
-    environment:
-      AGENT: buda
-      RAG_ENABLED: "false"
-      STATE_DIR: /app/.state
-    volumes:
-      - ./data/buda:/app/.state
-
-  ramanujan:
-    <<: *persona
-    container_name: persona-ramanujan
-    env_file:
-      - ./.secrets/openrouter.env
-      - ./.secrets/ramanujan/telegram.env
-    environment:
-      AGENT: ramanujan
-      RAG_ENABLED: "false"
-      STATE_DIR: /app/.state
-    volumes:
-      - ./data/ramanujan:/app/.state
-
   barramento:
     <<: *persona
     container_name: persona-barramento

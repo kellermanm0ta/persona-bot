@@ -2,7 +2,7 @@
 
 Telegram bot that chats **in character as a persona**, in pt-BR, optionally grounded
 in a document context via RAG. **One persona per instance** — the code is generic and
-single-persona; multiplicities (Bukowski, Buda, Ramanujan, Pessoa, …) are a deployment concern handled by
+single-persona; multiplicities (Bukowski, Pessoa, …) are a deployment concern handled by
 `docker-compose.yml`. There is **no test suite, linter or build step** — verification is
 running the pieces directly.
 
@@ -170,7 +170,7 @@ Everything is Python in the repo root. Host runs use the dedicated venv:
 
 ```bash
 # persona only (no RAG)
-RAG_ENABLED=false AGENT=buda ./.venv/bin/python runtime.py "Mestre, estou ansioso."
+RAG_ENABLED=false AGENT=pessoa ./.venv/bin/python runtime.py "Mestre, estou ansioso."
 
 # RAG on
 AGENT=bukowski STATE_DIR=data/bukowski CONTEXT_DIR=contexto/bukowski ./.venv/bin/python indexar.py
