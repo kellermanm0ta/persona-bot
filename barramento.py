@@ -57,6 +57,13 @@ ALIASES = {
         "charles bukowski",
         "charles_bukowski_escritor_bot",
     ],
+    "filosofo": [
+        "filosofo",
+        "filósofo",
+        "professor",
+        "o filosofo",
+        "filosofo_bot",
+    ],
 }
 
 _VERBO = re.compile(

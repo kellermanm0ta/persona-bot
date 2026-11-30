@@ -41,6 +41,30 @@ services:
       - default
       - agentes
 
+  filosofo:
+    <<: *persona
+    container_name: persona-filosofo
+    env_file:
+      - ./.secrets/openrouter.env
+      - ./.secrets/filosofo/telegram.env
+      - ./.secrets/barramento.env
+    environment:
+      AGENT: filosofo
+      RAG_ENABLED: "true"
+      RETRIEVAL: hybrid_api
+      EMBED_MODEL: baai/bge-m3
+      CONTEXT_DIR: contexto/filosofo
+      STATE_DIR: /app/.state
+      INDEX_ON_START: "true"
+      BARRAMENTO_ENABLED: "true"
+      BARRAMENTO_URL: "http://barramento:8080"
+    volumes:
+      - ./contexto/filosofo:/app/contexto/filosofo:ro
+      - ./data/filosofo:/app/.state
+    networks:
+      - default
+      - agentes
+
   barramento:
     <<: *persona
     container_name: persona-barramento
@@ -49,8 +73,8 @@ services:
       - ./.secrets/barramento.env
     environment:
       AGENT: barramento
-      BARRAMENTO_BOTS: "pessoa,bukowski"
-      BARRAMENTO_ORDEM: "pessoa,bukowski"
+      BARRAMENTO_BOTS: "pessoa,bukowski,filosofo"
+      BARRAMENTO_ORDEM: "pessoa,bukowski,filosofo"
       BARRAMENTO_PORTA: "8080"
       BARRAMENTO_STATE: /app/.state/eventos.jsonl
       BARRAMENTO_TIMEOUT: "60"
