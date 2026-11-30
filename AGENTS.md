@@ -2,7 +2,7 @@
 
 Telegram bot that chats **in character as a persona**, in pt-BR, optionally grounded
 in a document context via RAG. **One persona per instance** — the code is generic and
-single-persona; multiplicities (Bukowski, Pessoa, …) are a deployment concern handled by
+single-persona; multiplicities (Bukowski, Pessoa, Filósofo, …) are a deployment concern handled by
 `docker-compose.yml`. There is **no test suite, linter or build step** — verification is
 running the pieces directly.
 
@@ -19,6 +19,7 @@ flowchart LR
     IDX["indexar.py<br/>pdftotext + embeddings"] --> CORP
     IDX --> EMB
     CTX[("CONTEXT_DIR/*.pdf|*.txt")] --> IDX
+    EPUB["epub_para_txt.py<br/>EPUB &rarr; TXT"] --> CTX
 ```
 
 `config.py` reads all settings from the environment (`AGENT`, `RAG_ENABLED`, …). The
@@ -85,7 +86,8 @@ mesmo grupo, um serviço interno (`barramento`, HTTP/JSON) coordena os turnos:
 
 ```
 .opencode/agent/<persona>.md     persona (source of truth); `bot_name:` optional
-contexto/<persona>/*.pdf|*.txt    context (optional); `titulos.json` maps file -> title
+contexto/<persona>/*.pdf|*.txt    context (optional; EPUB via `epub_para_txt.py`);
+                                  `titulos.json` maps file -> title
 .secrets/openrouter.env          shared OpenRouter key
 .secrets/<persona>/telegram.env  one bot/token per persona
 .secrets/barramento.env          shared token for the internal hub
@@ -119,6 +121,11 @@ Everything is Python in the repo root. Host runs use the dedicated venv:
   adding/changing files.** Titles come from `CONTEXT_DIR/titulos.json` (optional), else the
   filename. Com `RETRIEVAL=bm25` pula os embeddings; com `hybrid_api` gera-os pela API
   (em lotes).
+- `epub_para_txt.py` — converte EPUB em texto (`.txt` com títulos `## `) para o
+  `CONTEXT_DIR`, na ordem do spine, só com a stdlib. Em edições comentadas, separa o texto
+  principal dos comentários (`--comentario-marcador`/`--comentario-primario`/
+  `--saida-comentario`) para não atribuir ao autor o que é do comentador. O `indexar.py`
+  entende os títulos `## ` (repite-os em cada trecho).
 - `coletar_arquivo_pessoa.py` — coletor/curador do Arquivo Pessoa (host, opcional): gera
   `contexto/pessoa/*.txt` + `titulos.json` + `manifesto.json` a partir de
   `http://arquivopessoa.net/`. Cache de HTML em `data/pessoa/cache_html`.
@@ -175,6 +182,10 @@ RAG_ENABLED=false AGENT=pessoa ./.venv/bin/python runtime.py "Mestre, estou ansi
 # RAG on
 AGENT=bukowski STATE_DIR=data/bukowski CONTEXT_DIR=contexto/bukowski ./.venv/bin/python indexar.py
 AGENT=bukowski STATE_DIR=data/bukowski ./.venv/bin/python ferramentas.py "corrida de cavalos"
+
+# RAG com a persona filosofo (estante de Schopenhauer + comentários)
+RETRIEVAL=hybrid_api EMBED_MODEL=baai/bge-m3 \
+  AGENT=filosofo STATE_DIR=data/filosofo CONTEXT_DIR=contexto/filosofo ./.venv/bin/python ferramentas.py "vontade de viver"
 
 # Docker
 docker compose build
