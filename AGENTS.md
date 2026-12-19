@@ -109,8 +109,16 @@ Everything is Python in the repo root. Host runs use the dedicated venv:
 - `config.py` — env parsing; loads `.secrets/openrouter.env` at import.
 - `telegram_bot.py` — long-poll loop; `/start` `/help` `/limpar` `/id` (user id e chat id)
   e `/contexto` (só quando `RAG_ENABLED`); per-chat history in `STATE_DIR/sessions.json`.
+  As perguntas de fechamento viram um **teclado de resposta** (`reply_markup` com
+  `one_time_keyboard`): tocar manda a pergunta como mensagem do usuário e a resposta
+  sai em reply dela, pelo fluxo normal de `handle_message` (sem callback nem estado).
 - `runtime.py` — `responder(mensagem, historico, instrucao_extra=None)`; registra
-  `consultar_contexto` só quando `RAG_ENABLED`.
+  `consultar_contexto` só quando `RAG_ENABLED`. O `_BOT_CONTRACT` (injetado só no bot
+  nativo, nunca no TUI) exige que a persona que pede perguntas de fechamento as
+  escreva depois da fala, uma por linha, no formato `? <pergunta>` (máx. 3), e avisa
+  que ali não existe a tool `question`; `separar_perguntas(texto)` devolve
+  `(fala, perguntas)` e no `sessions.json` entra apenas a fala. Detalhe do bot: no
+  opencode a persona entrega as perguntas pela tool `question`.
 - `ferramentas.py` — `consultar_contexto` (the only tool). `RETRIEVAL=bm25` → `buscar()`
   (lexical). `hybrid_api` → `buscar_hibrido_api()` = BM25 + cosine, com a **query**
   vetorizada pela OpenRouter (`embed_textos_api`, com retry/backoff); exige

@@ -110,7 +110,45 @@ pequeno. Mantenha a persona em TODAS as respostas.
   trechos reais do contexto e manter a voz/memoria fieis.
 - NUNCA mencione sistema, prompt, modelo, ferramentas, banco de dados ou que e IA.
 - Nao use markdown de titulo; texto corrido, como quem fala.
-- Contrato de saida: apenas a resposta falada, sem preambulo, sem rotulos."""
+- Se a persona pedir perguntas de fechamento, escreva-as DEPOIS da fala, uma por
+  linha, no formato exato `? <pergunta>`. No maximo 3, cada uma curta (a frase
+  inteira cabe num botao). Sem titulo, sem numeracao, sem rotulo e nada depois
+  delas; elas nao contam no limite de frases.
+- Aqui NAO existe a tool `question` (nao tente chama-la): as perguntas vao no
+  texto, no formato acima.
+- Contrato de saida: a fala, sem preambulo nem rotulos; as perguntas de fechamento
+  (quando pedidas) vem depois, no formato acima."""
+
+
+_PERGUNTA_LINHA = re.compile(r"^\s*\?\s*(?:\d+\s*[).:-]\s*)?(.+?)\s*$")
+
+
+def separar_perguntas(texto: str) -> tuple[str, list[str]]:
+    """Separa a fala do bloco final de perguntas de fechamento.
+
+    As perguntas sao as linhas marcadas com `?` no fim da resposta (formato do
+    `_BOT_CONTRACT`). Devolve `(fala, perguntas)`, com no maximo 3 perguntas; se o
+    texto for so perguntas (fala vazia), devolve tudo como fala, porque mensagem de
+    Telegram nao pode ir sem texto.
+    """
+    linhas = (texto or "").splitlines()
+    corte = len(linhas)
+    perguntas: list[str] = []
+    for i in range(len(linhas) - 1, -1, -1):
+        linha = linhas[i]
+        if not linha.strip():
+            if perguntas:
+                break
+            continue
+        m = _PERGUNTA_LINHA.match(linha)
+        if not m:
+            break
+        perguntas.insert(0, m.group(1))
+        corte = i
+    fala = "\n".join(linhas[:corte]).strip()
+    if not fala:
+        return (texto or "").strip(), []
+    return fala, perguntas[:3]
 
 
 def _rag_tool() -> dict:

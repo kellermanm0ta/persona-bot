@@ -67,9 +67,10 @@ def api(method, **params):
     return resp.json()
 
 
-def send(chat_id, text, reply_to=None):
+def send(chat_id, text, reply_to=None, teclado=None):
     ultimo_id = None
-    for chunk in _chunks(text):
+    chunks = _chunks(text)
+    for i, chunk in enumerate(chunks):
         params = {
             "chat_id": chat_id,
             "text": chunk,
@@ -78,9 +79,27 @@ def send(chat_id, text, reply_to=None):
         if reply_to is not None:
             params["reply_to_message_id"] = reply_to
             reply_to = None
+        # O teclado vai no ultimo pedaco, para nao ficar solto no meio da fala.
+        if teclado is not None and i == len(chunks) - 1:
+            params["reply_markup"] = json.dumps(teclado, ensure_ascii=False)
         resp = api("sendMessage", **params)
         ultimo_id = (resp.get("result") or {}).get("message_id", ultimo_id)
     return ultimo_id
+
+
+def _teclado_perguntas(perguntas):
+    """Teclado de resposta com as perguntas de fechamento.
+
+    Tocar num botao manda o proprio texto como mensagem do usuario (e o Telegram
+    esconde o teclado depois, por causa do `one_time_keyboard`), entao a resposta
+    sai como reply da pergunta escolhida, sem precisar de callback nem estado.
+    """
+    return {
+        "keyboard": [[{"text": p}] for p in perguntas],
+        "resize_keyboard": True,
+        "one_time_keyboard": True,
+        "is_persistent": False,
+    }
 
 
 def typing(chat_id):
@@ -166,16 +185,34 @@ def responder_worker(chat_id, texto, message_id):
     typing(chat_id)
     try:
         resposta = runtime.responder(texto, historico=get_history(chat_id))
-        resposta = (resposta or "").strip() or "..."
+        fala, perguntas = runtime.separar_perguntas((resposta or "").strip())
+        if not fala:
+            fala, perguntas = (resposta or "").strip(), []
+        fala = fala or "..."
     except Exception as e:
         log(f"resposta erro: {_redact(repr(e))}")
         send(chat_id, f"Tive um problema ao responder: {_redact(e)}", reply_to=message_id)
         _busy.discard(chat_id)
         return
     add_turn(chat_id, "user", texto)
-    add_turn(chat_id, "assistant", resposta)
-    send(chat_id, resposta, reply_to=message_id)
-    log(f"chat {chat_id}: {texto[:80]!r} -> {resposta[:120]!r}")
+    add_turn(chat_id, "assistant", fala)
+
+    teclado = _teclado_perguntas(perguntas) if perguntas else None
+    try:
+        send(chat_id, fala, reply_to=message_id, teclado=teclado)
+    except Exception as e:
+        log(f"chat {chat_id}: envio com teclado falhou: {_redact(repr(e))}")
+        if teclado is not None:
+            # Sem teclado as perguntas iriam embora: manda numeradas no texto.
+            numeradas = "\n".join(f"{i + 1}) {p}" for i, p in enumerate(perguntas))
+            try:
+                send(chat_id, f"{fala}\n\n{numeradas}", reply_to=message_id)
+            except Exception as e2:
+                log(f"chat {chat_id}: envio falhou: {_redact(repr(e2))}")
+    log(
+        f"chat {chat_id}: {texto[:80]!r} -> {fala[:120]!r} "
+        f"perguntas={len(perguntas)}"
+    )
     _busy.discard(chat_id)
 
 
@@ -249,6 +286,10 @@ def handle_convite(evento):
             instrucao += "Se nao tiver nada a acrescentar, responda exatamente [PASSAR]."
         else:
             instrucao += "Nao use [PASSAR]; responda necessariamente."
+        instrucao += (
+            " Nao inclua as perguntas de fechamento da persona nesta conversa"
+            " (nao use linhas comecando com '?')."
+        )
 
         resposta = (
             runtime.responder(
@@ -256,6 +297,8 @@ def handle_convite(evento):
             )
             or ""
         ).strip()
+        # Na ponte nao ha teclado: se o modelo insistir nas perguntas, ficam de fora.
+        resposta, _ = runtime.separar_perguntas(resposta)
         if not resposta or (permitir_passar and _passou(resposta)):
             log(f"barramento: {config.AGENT} passou em {conversa_id}#{indice}")
             cliente_barramento.publicar_passou(conversa_id, chat_id, indice, rodada, "passou")
